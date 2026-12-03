@@ -21,6 +21,7 @@ import {
 import { shouldApplyTabIdentity } from "./lib/tab-auth";
 import { getCurrentFreelancerJobs } from "./lib/current-jobs";
 import { filterContent, sanitizeText, isSpamLike, reviewJobContent } from "./lib/content-filter";
+import { buildTransactionHistory } from "./lib/transaction-history";
 import { getJobFundingRequirement, getJobFundingShortfall } from "@shared/job-funding";
 import { z } from "zod";
 import OpenAI from "openai";
@@ -9775,6 +9776,23 @@ Your role is to help users understand how to use Linxova. Here is what you know 
       res.status(500).json({ error: "Internal server error" });
     }
   });
+
+  // Founder and Head of Moderation only: every wallet transaction the platform
+  // has ever recorded, with the job it belongs to and its fee split.
+  app.get(
+    "/api/admin/transaction-history",
+    requireRole("head_of_moderation", "founder"),
+    async (req, res) => {
+      try {
+        const history = await buildTransactionHistory();
+        res.setHeader("Cache-Control", "no-store");
+        res.json(history);
+      } catch (error) {
+        console.error("Error building transaction history:", error);
+        res.status(500).json({ error: "Failed to load transaction history" });
+      }
+    }
+  );
 
   // Founder-only routes for managing Head of Moderation
   app.get("/api/admin/heads-of-moderation", requireRole("founder"), async (req, res) => {

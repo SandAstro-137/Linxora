@@ -89,6 +89,7 @@ import MyJobsPage from "@/pages/my-jobs";
 import RoleUpgradePage from "@/pages/role-upgrade";
 import RoleUpgradeReviewPage from "@/pages/role-upgrade-review";
 import AdminPage from "@/pages/admin";
+import TransactionHistoryPage from "@/pages/transaction-history";
 import TeamManagementPage from "@/pages/team-management";
 import MeetingsPage from "@/pages/meetings";
 import MeetingRoomPage from "@/pages/meeting-room";
@@ -219,6 +220,11 @@ function Router() {
       <Route path="/admin">
         <ProtectedRoute allowedRoles={["founder"]}>
           <AdminPage />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/transaction-history">
+        <ProtectedRoute allowedRoles={["head_of_moderation", "founder"]}>
+          <TransactionHistoryPage />
         </ProtectedRoute>
       </Route>
       <Route path="/team-management">

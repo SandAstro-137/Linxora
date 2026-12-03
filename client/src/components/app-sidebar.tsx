@@ -1,4 +1,4 @@
-import { Home, Briefcase, Wallet, User, Shield, Clock, Bell, PlusCircle, ArrowUpCircle, Users, Crown, CalendarDays, Calendar, MessageCircle, MessageSquare, Settings, Vault, UserPlus, FileText, Mail, Gavel, Bug, Bot, Flag, Landmark } from "lucide-react";
+import { Home, Briefcase, Wallet, User, Shield, Clock, Bell, PlusCircle, ArrowUpCircle, Users, Crown, CalendarDays, Calendar, MessageCircle, MessageSquare, Settings, Vault, UserPlus, FileText, Mail, Gavel, Bug, Bot, Flag, Landmark, Receipt } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useState, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -200,6 +200,7 @@ export function AppSidebar() {
     { title: "Calendar", url: "/calendar", icon: Calendar },
     { title: "PTO Requests", url: "/pto", icon: Clock },
     { title: "Moderation Queue", url: "/moderation", icon: Shield },
+    { title: "Transaction History", url: "/transaction-history", icon: Receipt },
     { title: "My Disputes", url: "/my-disputes", icon: Gavel },
     { title: "Upgrade Requests", url: "/role-upgrade-review", icon: Users },
     { title: "All Jobs", url: "/jobs", icon: Briefcase },
@@ -215,6 +216,7 @@ export function AppSidebar() {
     { title: "Friends", url: "/friends", icon: UserPlus },
     { title: "Team Room", url: "/team-room", icon: MessageCircle },
     { title: "Admin Panel", url: "/admin", icon: Crown },
+    { title: "Transaction History", url: "/transaction-history", icon: Receipt },
     { title: "Team Management", url: "/team-management", icon: Users },
     { title: "Team Vault", url: "/vault", icon: Vault },
     { title: "Company Vault", url: "/company-vault", icon: Landmark },

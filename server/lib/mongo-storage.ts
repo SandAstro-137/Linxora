@@ -1002,6 +1002,11 @@ export class MongoStorage implements IStorage {
     return doc ? this.toWallet(doc) : undefined;
   }
 
+  async getAllWallets(): Promise<Wallet[]> {
+    const docs = await this.wallets.find({}).toArray();
+    return docs.map(doc => this.toWallet(doc));
+  }
+
   async createWallet(insertWallet: InsertWallet): Promise<Wallet> {
     const now = new Date();
     const doc = {
@@ -1039,6 +1044,15 @@ export class MongoStorage implements IStorage {
 
   async getTransactions(walletId: string): Promise<Transaction[]> {
     const docs = await this.transactions.find({ walletId }).sort({ createdAt: -1 }).toArray();
+    return docs.map(doc => this.toTransaction(doc));
+  }
+
+  // Every transaction on the platform, newest first. Used by the leadership
+  // transaction history, so it must not be scoped to one wallet.
+  async getAllTransactions(limit?: number): Promise<Transaction[]> {
+    let cursor = this.transactions.find({}).sort({ createdAt: -1 });
+    if (typeof limit === "number") cursor = cursor.limit(limit);
+    const docs = await cursor.toArray();
     return docs.map(doc => this.toTransaction(doc));
   }
 

@@ -165,12 +165,14 @@ export interface IStorage {
 
   // Wallet operations
   getWallet(userId: string): Promise<Wallet | undefined>;
+  getAllWallets(): Promise<Wallet[]>;
   createWallet(wallet: InsertWallet): Promise<Wallet>;
   updateWallet(userId: string, wallet: Partial<Wallet>): Promise<Wallet | undefined>;
   adjustPendingBalance(userId: string, amount: number): Promise<Wallet | undefined>;
 
   // Transaction operations
   getTransactions(walletId: string): Promise<Transaction[]>;
+  getAllTransactions(limit?: number): Promise<Transaction[]>;
   createTransaction(transaction: InsertTransaction): Promise<Transaction>;
 
   // PTO Request operations
@@ -965,6 +967,10 @@ export class MemStorage implements IStorage {
     return Array.from(this.wallets.values()).find((wallet) => wallet.userId === userId);
   }
 
+  async getAllWallets(): Promise<Wallet[]> {
+    return Array.from(this.wallets.values());
+  }
+
   async createWallet(insertWallet: InsertWallet): Promise<Wallet> {
     const id = randomUUID();
     const wallet: Wallet = {
@@ -1001,6 +1007,15 @@ export class MemStorage implements IStorage {
     return Array.from(this.transactions.values())
       .filter((tx) => tx.walletId === walletId)
       .sort((a, b) => new Date(b.createdAt!).getTime() - new Date(a.createdAt!).getTime());
+  }
+
+  // Every transaction on the platform, newest first. Used by the leadership
+  // transaction history, so it must not be scoped to one wallet.
+  async getAllTransactions(limit?: number): Promise<Transaction[]> {
+    const rows = Array.from(this.transactions.values()).sort(
+      (a, b) => new Date(b.createdAt!).getTime() - new Date(a.createdAt!).getTime()
+    );
+    return typeof limit === "number" ? rows.slice(0, limit) : rows;
   }
 
   async createTransaction(insertTransaction: InsertTransaction): Promise<Transaction> {
