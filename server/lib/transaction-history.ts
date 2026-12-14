@@ -31,17 +31,38 @@ export interface TransactionHistoryEntry {
   freelancerPayout: number | null;
 }
 
+export interface TransactionHistoryTotals {
+  totalCount: number;
+  payoutCount: number;
+  projectAmount: number;
+  platformFees: number;
+  freelancerPayouts: number;
+  escrowed: number;
+  refunded: number;
+}
+
+// One row per calendar month, for bookkeeping and tax filing.
+export interface TransactionHistoryMonth extends TransactionHistoryTotals {
+  month: string;
+  label: string;
+}
+
 export interface TransactionHistory {
-  summary: {
-    totalCount: number;
-    payoutCount: number;
-    projectAmount: number;
-    platformFees: number;
-    freelancerPayouts: number;
-    escrowed: number;
-    refunded: number;
-  };
+  summary: TransactionHistoryTotals;
+  monthly: TransactionHistoryMonth[];
   entries: TransactionHistoryEntry[];
+}
+
+export interface TransactionHistoryOptions {
+  from?: Date | null;
+  to?: Date | null;
+}
+
+// Query-string bounds arrive as ISO timestamps. An absent value means "unbounded".
+export function parseHistoryDateParam(value: unknown): { date: Date | null; valid: boolean } {
+  if (typeof value !== "string" || value.trim() === "") return { date: null, valid: true };
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? { date: null, valid: false } : { date: parsed, valid: true };
 }
 
 // Money movements are recorded as wallet transactions whose hash names the
@@ -88,6 +109,38 @@ const DISPUTE_PREFIXES = new Set(["dispute-payout", "dispute-refund"]);
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
+const MONTH_LABELS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+function summarize(rows: TransactionHistoryEntry[]): TransactionHistoryTotals {
+  const sum = (pick: (entry: TransactionHistoryEntry) => number | null) =>
+    round2(rows.reduce((total, entry) => total + (pick(entry) ?? 0), 0));
+
+  return {
+    totalCount: rows.length,
+    payoutCount: rows.filter((entry) => entry.typeKey === "payout").length,
+    projectAmount: sum((entry) => entry.projectAmount),
+    platformFees: sum((entry) => entry.platformFee),
+    freelancerPayouts: sum((entry) => entry.freelancerPayout),
+    escrowed: sum((entry) =>
+      entry.typeKey === "escrow" && entry.direction === "debit" ? entry.amount : 0
+    ),
+    refunded: sum((entry) => (entry.typeKey === "refund" ? entry.amount : 0)),
+  };
+}
+
 function findHashClass(hash: string) {
   let best: (typeof HASH_CLASSES)[number] | undefined;
   for (const candidate of HASH_CLASSES) {
@@ -97,7 +150,14 @@ function findHashClass(hash: string) {
   return best;
 }
 
-export async function buildTransactionHistory(): Promise<TransactionHistory> {
+export async function buildTransactionHistory(
+  options: TransactionHistoryOptions = {}
+): Promise<TransactionHistory> {
+  const from = options.from ?? null;
+  const to = options.to ?? null;
+  const fromTime = from ? from.getTime() : null;
+  const toTime = to ? to.getTime() : null;
+
   const [transactions, wallets, users, jobs, disputes] = await Promise.all([
     storage.getAllTransactions(),
     storage.getAllWallets(),
@@ -249,21 +309,39 @@ export async function buildTransactionHistory(): Promise<TransactionHistory> {
     });
   }
 
-  const sum = (pick: (entry: TransactionHistoryEntry) => number | null) =>
-    round2(entries.reduce((total, entry) => total + (pick(entry) ?? 0), 0));
+  // Entries are newest first; the range is applied afterwards so the fee split
+  // above still sees every payment that belongs to a job.
+  const filtered =
+    fromTime === null && toTime === null
+      ? entries
+      : entries.filter((entry) => {
+          if (!entry.date) return false;
+          const time = new Date(entry.date).getTime();
+          if (fromTime !== null && time < fromTime) return false;
+          if (toTime !== null && time > toTime) return false;
+          return true;
+        });
+
+  const months = new Map<string, TransactionHistoryEntry[]>();
+  for (const entry of filtered) {
+    if (!entry.date) continue;
+    const month = entry.date.slice(0, 7);
+    const bucket = months.get(month);
+    if (bucket) bucket.push(entry);
+    else months.set(month, [entry]);
+  }
+
+  const monthly: TransactionHistoryMonth[] = Array.from(months.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([month, rows]) => {
+      const [year, monthNumber] = month.split("-");
+      const label = `${MONTH_LABELS[Number(monthNumber) - 1] ?? month} ${year}`;
+      return { month, label, ...summarize(rows) };
+    });
 
   return {
-    summary: {
-      totalCount: entries.length,
-      payoutCount: entries.filter((entry) => entry.typeKey === "payout").length,
-      projectAmount: sum((entry) => entry.projectAmount),
-      platformFees: sum((entry) => entry.platformFee),
-      freelancerPayouts: sum((entry) => entry.freelancerPayout),
-      escrowed: sum((entry) =>
-        entry.typeKey === "escrow" && entry.direction === "debit" ? entry.amount : 0
-      ),
-      refunded: sum((entry) => (entry.typeKey === "refund" ? entry.amount : 0)),
-    },
-    entries,
+    summary: summarize(filtered),
+    monthly,
+    entries: filtered,
   };
 }

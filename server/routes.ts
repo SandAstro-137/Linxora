@@ -21,7 +21,7 @@ import {
 import { shouldApplyTabIdentity } from "./lib/tab-auth";
 import { getCurrentFreelancerJobs } from "./lib/current-jobs";
 import { filterContent, sanitizeText, isSpamLike, reviewJobContent } from "./lib/content-filter";
-import { buildTransactionHistory } from "./lib/transaction-history";
+import { buildTransactionHistory, parseHistoryDateParam } from "./lib/transaction-history";
 import { getJobFundingRequirement, getJobFundingShortfall } from "@shared/job-funding";
 import { z } from "zod";
 import OpenAI from "openai";
@@ -9784,7 +9784,18 @@ Your role is to help users understand how to use Linxova. Here is what you know 
     requireRole("head_of_moderation", "founder"),
     async (req, res) => {
       try {
-        const history = await buildTransactionHistory();
+        const fromParam = parseHistoryDateParam(req.query.from);
+        const toParam = parseHistoryDateParam(req.query.to);
+        if (!fromParam.valid || !toParam.valid) {
+          return res.status(400).json({ error: "Invalid date range" });
+        }
+        if (fromParam.date && toParam.date && fromParam.date.getTime() > toParam.date.getTime()) {
+          return res.status(400).json({ error: "Start date must be before end date" });
+        }
+        const history = await buildTransactionHistory({
+          from: fromParam.date,
+          to: toParam.date,
+        });
         res.setHeader("Cache-Control", "no-store");
         res.json(history);
       } catch (error) {
