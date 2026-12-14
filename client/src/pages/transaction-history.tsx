@@ -148,8 +148,10 @@ const presetRange = (preset: string): { from: Date; to: Date } | null => {
       if (preset.startsWith("tax_year:")) {
         const year = Number(preset.slice("tax_year:".length));
         if (!Number.isFinite(year)) return null;
-        const start = new Date(year, 0, 1);
-        return { from: startOfYear(start), to: endOfYear(start) };
+        // A filing year runs from April 16 to April 15 of the next calendar
+        // year, and is named by the year it starts in: tax year 2026 covers
+        // April 16, 2026 up to and including April 15, 2027.
+        return { from: new Date(year, 3, 16), to: endOfDay(new Date(year + 1, 3, 15)) };
       }
       return null;
     }
@@ -158,6 +160,8 @@ const presetRange = (preset: string): { from: Date; to: Date } | null => {
 
 // Five filing years is enough for a tax deadline without an endless menu.
 const TAX_YEARS = Array.from({ length: 5 }, (_, index) => CURRENT_YEAR - index);
+
+const taxYearLabel = (year: number) => `Tax year ${year}/${String(year + 1).slice(-2)}`;
 
 const downloadCsv = (filename: string, rows: (string | number | null)[][]) => {
   const escapeCell = (cell: string | number | null) => {
@@ -354,7 +358,7 @@ export default function TransactionHistoryPage() {
                 Period
               </Label>
               <Select value={preset} onValueChange={applyPreset}>
-                <SelectTrigger className="w-[200px]" data-testid="select-date-preset">
+                <SelectTrigger className="w-[230px]" data-testid="select-date-preset">
                   <SelectValue placeholder="All time" />
                 </SelectTrigger>
                 <SelectContent>
@@ -365,7 +369,7 @@ export default function TransactionHistoryPage() {
                   <SelectItem value="last_quarter">Last quarter</SelectItem>
                   {TAX_YEARS.map((year) => (
                     <SelectItem key={year} value={`tax_year:${year}`}>
-                      Tax year {year}
+                      {taxYearLabel(year)}
                     </SelectItem>
                   ))}
                   <SelectItem value="custom">Custom range</SelectItem>
